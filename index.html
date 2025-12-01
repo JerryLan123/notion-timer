@@ -18,7 +18,6 @@
     <style>
         body { margin: 0; background: #111; font-family: sans-serif; }
         .bg-transition { transition: background-image 0.5s ease-in-out, background-color 0.5s ease-in-out; }
-        /* Custom scrollbar for history list */
         .custom-scrollbar::-webkit-scrollbar { width: 6px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
@@ -32,7 +31,7 @@
 <script type="text/babel">
     const { useState, useEffect, useRef } = React;
 
-    // --- INTERNAL ICONS ---
+    // --- ICONS ---
     const Icon = ({ children, ...props }) => (
         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>{children}</svg>
     );
@@ -44,7 +43,6 @@
     const Check = (p) => <Icon {...p}><polyline points="20 6 9 17 4 12" /></Icon>;
     const Volume2 = (p) => <Icon {...p}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></Icon>;
     const VolumeX = (p) => <Icon {...p}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" /></Icon>;
-    const PieChart = (p) => <Icon {...p}><path d="M21.21 15.89A10 10 0 1 1 8 2.83" /><path d="M22 12A10 10 0 0 0 12 2v10z" /></Icon>;
     const Clock = (p) => <Icon {...p}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></Icon>;
     const Tag = (p) => <Icon {...p}><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z" /><path d="M7 7h.01" /></Icon>;
     const Edit3 = (p) => <Icon {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></Icon>;
@@ -54,42 +52,34 @@
     const LinkIcon = (p) => <Icon {...p}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></Icon>;
     const Trash2 = (p) => <Icon {...p}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></Icon>;
     const History = (p) => <Icon {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 12" /><path d="M3 3v9h9" /><path d="M12 7v5l3 3" /></Icon>;
+    const Download = (p) => <Icon {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></Icon>;
+    const FileDown = (p) => <Icon {...p}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /><path d="M12 18v-6" /><path d="m9 15 3 3 3-3" /></Icon>;
+
+    // --- LOCAL STORAGE HELPERS ---
+    const getSavedState = (key, fallback) => {
+        const saved = localStorage.getItem(key);
+        return saved ? JSON.parse(saved) : fallback;
+    };
 
     const App = () => {
-        // --- Core State ---
+        // --- Core State (With Persistence) ---
+        const [durations, setDurations] = useState(() => getSavedState('timer_durations', { work: 25, shortBreak: 5, longBreak: 15 }));
+        const [bgType, setBgType] = useState(() => getSavedState('timer_bgType', 'image'));
+        const [bgValue, setBgValue] = useState(() => getSavedState('timer_bgValue', 'https://images.unsplash.com/photo-1493246507139-91e8fad9978e?ixlib=rb-4.0.3&auto=format&fit=crop&w=2940&q=80'));
+        const [bgBlur, setBgBlur] = useState(() => getSavedState('timer_bgBlur', 4));
+        const [history, setHistory] = useState(() => getSavedState('timer_history', [])); 
+
         const [mode, setMode] = useState('work'); 
-        const [timeLeft, setTimeLeft] = useState(25 * 60);
+        const [timeLeft, setTimeLeft] = useState(durations.work * 60);
         const [isActive, setIsActive] = useState(false);
         const [showSettings, setShowSettings] = useState(false);
-        const [showHistoryModal, setShowHistoryModal] = useState(false); // New: Toggle History
+        const [showHistoryModal, setShowHistoryModal] = useState(false);
         
-        // --- Personalization State ---
         const [task, setTask] = useState('');
         const [activeCategory, setActiveCategory] = useState('Work');
         const [soundEnabled, setSoundEnabled] = useState(true);
         const [timeRange, setTimeRange] = useState('today');
-
-        // Dummy History Data (Now with IDs)
-        const generateDummyHistory = () => {
-            const now = Date.now();
-            const day = 24 * 60 * 60 * 1000;
-            return [
-                { id: 1, category: 'Work', duration: 25, timestamp: now },
-                { id: 2, category: 'Study', duration: 25, timestamp: now - (1 * day) },
-                { id: 3, category: 'Work', duration: 25, timestamp: now - (2 * day) },
-                { id: 4, category: 'Code', duration: 25, timestamp: now - (5 * day) },
-                { id: 5, category: 'Read', duration: 25, timestamp: now - (10 * day) },
-                { id: 6, category: 'Work', duration: 25, timestamp: now - (20 * day) },
-            ];
-        };
-        const [history, setHistory] = useState(generateDummyHistory());
-
-        // --- Customization ---
-        const [durations, setDurations] = useState({ work: 25, shortBreak: 5, longBreak: 15 });
-        const [bgType, setBgType] = useState('image'); 
-        const [bgValue, setBgValue] = useState('https://images.unsplash.com/photo-1493246507139-91e8fad9978e?ixlib=rb-4.0.3&auto=format&fit=crop&w=2940&q=80');
-        const [glassOpacity, setGlassOpacity] = useState(0.2);
-        const [bgBlur, setBgBlur] = useState(4);
+        const [importData, setImportData] = useState('');
 
         const timerRef = useRef(null);
         const audioRef = useRef(null);
@@ -109,7 +99,23 @@
             { name: 'Dark Mode', type: 'color', value: '#111111', text: 'white' },
         ];
 
-        // --- Effects ---
+        // --- PERSISTENCE EFFECTS ---
+        useEffect(() => { localStorage.setItem('timer_history', JSON.stringify(history)); }, [history]);
+        useEffect(() => { localStorage.setItem('timer_durations', JSON.stringify(durations)); }, [durations]);
+        useEffect(() => { localStorage.setItem('timer_bgType', JSON.stringify(bgType)); }, [bgType]);
+        
+        // --- SAFE SAVE FOR BACKGROUND ---
+        useEffect(() => { 
+            try {
+                localStorage.setItem('timer_bgValue', JSON.stringify(bgValue)); 
+            } catch (e) {
+                console.warn("Image too large to save to local storage. It will reset on refresh.");
+                alert("Warning: This image file is too large to save permanently. Please use an Image URL instead for better reliability.");
+            }
+        }, [bgValue]);
+        
+        useEffect(() => { localStorage.setItem('timer_bgBlur', JSON.stringify(bgBlur)); }, [bgBlur]);
+
         useEffect(() => {
             audioRef.current = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
         }, []);
@@ -121,7 +127,6 @@
                 clearInterval(timerRef.current);
                 setIsActive(false);
                 if (mode === 'work') {
-                    // Add new session with unique ID
                     setHistory(prev => [...prev, { 
                         id: Date.now(), 
                         category: activeCategory, 
@@ -134,11 +139,38 @@
             return () => clearInterval(timerRef.current);
         }, [isActive, timeLeft, soundEnabled, mode, activeCategory, durations]);
 
+        useEffect(() => {
+            if (!isActive) {
+                setTimeLeft(durations[mode] * 60);
+            }
+        }, [durations]);
+
         const formatTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 
-        // --- New: Delete Session Function ---
         const deleteSession = (idToDelete) => {
             setHistory(prev => prev.filter(session => session.id !== idToDelete));
+        };
+
+        const handleExport = () => {
+            const data = JSON.stringify(history);
+            navigator.clipboard.writeText(data).then(() => alert("History copied to clipboard!"));
+        };
+
+        const handleImport = () => {
+            try {
+                const parsed = JSON.parse(importData);
+                if (Array.isArray(parsed)) {
+                    if(confirm("This will replace your current history. Are you sure?")) {
+                        setHistory(parsed);
+                        alert("History imported successfully!");
+                        setImportData('');
+                    }
+                } else {
+                    alert("Invalid data format.");
+                }
+            } catch (e) {
+                alert("Invalid data. Please paste the exact code you exported.");
+            }
         };
 
         const getStats = () => {
@@ -186,7 +218,6 @@
             reader.readAsDataURL(file);
         };
 
-        // Format date for history view
         const formatDate = (timestamp) => {
             return new Date(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit' });
         };
@@ -210,7 +241,7 @@
                     {/* Timer Column */}
                     <div className="lg:col-span-7 flex flex-col">
                         <div className="rounded-3xl p-8 md:p-12 shadow-2xl backdrop-blur-md border border-white/10 flex flex-col items-center justify-center h-full min-h-[500px]"
-                             style={{ backgroundColor: `rgba(0,0,0,${glassOpacity})` }}>
+                             style={{ backgroundColor: `rgba(0,0,0,0.2)` }}>
                             
                             <div className="w-full flex justify-between items-center mb-8">
                                 <div className="flex gap-2 bg-white/10 p-1 rounded-lg">
@@ -273,7 +304,7 @@
 
                     {/* Stats Column */}
                     <div className="lg:col-span-5 flex flex-col gap-6">
-                        <div className="flex justify-between items-center bg-white/10 p-1 rounded-xl backdrop-blur-sm self-start w-full" style={{backgroundColor: `rgba(0,0,0,${glassOpacity})`}}>
+                        <div className="flex justify-between items-center bg-white/10 p-1 rounded-xl backdrop-blur-sm self-start w-full" style={{backgroundColor: `rgba(0,0,0,0.2)`}}>
                             <div>
                                 {['today', 'week', 'month'].map(r => (
                                     <button key={r} onClick={() => setTimeRange(r)}
@@ -282,7 +313,6 @@
                                     </button>
                                 ))}
                             </div>
-                            {/* New History Button */}
                             <button onClick={() => setShowHistoryModal(true)} className="flex items-center gap-1 px-4 py-2 text-xs font-bold uppercase text-white hover:text-blue-300 transition-colors">
                                 <History size={14}/> History
                             </button>
@@ -290,13 +320,13 @@
 
                         <div className="grid grid-cols-2 gap-4">
                             <div className="rounded-2xl p-6 backdrop-blur-md border border-white/10 flex flex-col items-center justify-center" 
-                                 style={{backgroundColor: `rgba(0,0,0,${glassOpacity})`}}>
+                                 style={{backgroundColor: `rgba(0,0,0,0.2)`}}>
                                 <div className="bg-blue-500/20 p-3 rounded-full mb-2 text-blue-400"><Check size={24}/></div>
                                 <span className="text-3xl font-bold text-white">{stats.count}</span>
                                 <span className="text-xs text-white/50 uppercase tracking-widest mt-1">Sessions</span>
                             </div>
                             <div className="rounded-2xl p-6 backdrop-blur-md border border-white/10 flex flex-col items-center justify-center"
-                                 style={{backgroundColor: `rgba(0,0,0,${glassOpacity})`}}>
+                                 style={{backgroundColor: `rgba(0,0,0,0.2)`}}>
                                 <div className="bg-purple-500/20 p-3 rounded-full mb-2 text-purple-400"><Clock size={24}/></div>
                                 <span className="text-3xl font-bold text-white">{Math.floor(stats.minutes/60)}h {stats.minutes%60}m</span>
                                 <span className="text-xs text-white/50 uppercase tracking-widest mt-1">Focus Time</span>
@@ -304,7 +334,7 @@
                         </div>
 
                         <div className="flex-1 rounded-3xl p-8 backdrop-blur-md border border-white/10 flex flex-col items-center justify-center"
-                             style={{backgroundColor: `rgba(0,0,0,${glassOpacity})`}}>
+                             style={{backgroundColor: `rgba(0,0,0,0.2)`}}>
                              <div className="w-48 h-48 rounded-full shadow-2xl relative mb-6 transition-all duration-1000"
                                   style={{ background: getPieGradient() }}>
                                  <div className="absolute inset-4 bg-[#1a1a1a] rounded-full flex items-center justify-center flex-col z-10">
@@ -336,6 +366,25 @@
                                 <button onClick={() => setShowSettings(false)} className="text-white/60 hover:text-white"><X size={20}/></button>
                             </div>
                             <div className="p-6 space-y-6">
+                                <div>
+                                    <h3 className="text-xs font-bold text-white/40 uppercase mb-3">Backup & Sync</h3>
+                                    <div className="grid grid-cols-2 gap-3 mb-2">
+                                        <button onClick={handleExport} className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg text-sm font-bold">
+                                            <Download size={16}/> Export History
+                                        </button>
+                                        <button onClick={handleImport} className="flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg text-sm font-bold">
+                                            <FileDown size={16}/> Import History
+                                        </button>
+                                    </div>
+                                    <input 
+                                        type="text" 
+                                        value={importData} 
+                                        onChange={(e) => setImportData(e.target.value)} 
+                                        placeholder="Paste backup code here to import..."
+                                        className="w-full bg-black/40 border border-white/10 rounded p-2 text-xs text-white outline-none focus:border-blue-500"
+                                    />
+                                </div>
+
                                 <div>
                                     <h3 className="text-xs font-bold text-white/40 uppercase mb-3">Timer (Minutes)</h3>
                                     <div className="grid grid-cols-3 gap-3">
